@@ -1,8 +1,8 @@
-# sqfreak Patches
+# Denzy7 Patches
 
-This is a fork of [jagjordi/morphe-patches](https://github.com/jagjordi/morphe-patches),
-maintained by [sqfreak](https://github.com/sqfreak). It adds Flightradar24 11.18.0
-support on top of the upstream patch set.
+This is a fork of [sqfreak/jordi-morphe-patches](https://github.com/sqfreak/jordi-morphe-patches),
+itself a fork of [jagjordi/morphe-patches](https://github.com/jagjordi/morphe-patches). It adds
+Flightradar24 11.18.0 support, airport live streams, airport audio, custom cameras and backup.
 
 Patches for use with Morphe. The bundle contains seven Flightradar24 patches, one CalTopo
 patch and one universal patch.
@@ -158,7 +158,7 @@ offered as alternatives.
 ### How to use these patches
 
 Add this source in Morphe Manager:
-https://morphe.software/add-source?github=sqfreak/jordi-morphe-patches
+https://morphe.software/add-source?github=Denzy7/jordi-morphe-patches
 
 You can also build the `.mpp` locally and open it in Morphe Manager, which imports it as a
 local patch bundle source. Upstream automated builds for a non-rooted device are published
@@ -229,7 +229,7 @@ See the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation
 
 ## License
 
-sqfreak Patches are licensed under the [GNU General Public License v3.0](LICENSE). This is a
+Denzy7 Patches are licensed under the [GNU General Public License v3.0](LICENSE). This is a
 fork of [jagjordi/morphe-patches](https://github.com/jagjordi/morphe-patches), which in turn
 derives parts of the Flightradar24 work from
 [rushiranpise/morphe-patches](https://github.com/rushiranpise/morphe-patches). Upstream

@@ -49,7 +49,7 @@ public final class Fr24AirportStreams {
 
     /** Replaced by the patch when the streamListUrl option is set. */
     public static String getListUrl() {
-        return "https://raw.githubusercontent.com/sqfreak/jordi-morphe-patches/main/open-data/airport_streams.json";
+        return "https://raw.githubusercontent.com/Denzy7/jordi-morphe-patches/main/open-data/airport_streams.json";
     }
 
     /** Called from FR24Application.onCreate() with the application instance. */
