@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -26,6 +27,10 @@ public final class Fr24AirportStreams {
 
     private static volatile Map<String, String> streams = builtIn();
     private static final Map<String, String> airportByImage = new ConcurrentHashMap<>();
+    private static final Map<Integer, String> airportById = new ConcurrentHashMap<>();
+    /** IATA code to name, code line and country. */
+    private static final Map<String, String[]> details = new ConcurrentHashMap<>();
+    private static volatile Context context;
 
     private Fr24AirportStreams() {
     }
@@ -50,6 +55,7 @@ public final class Fr24AirportStreams {
     /** Called from FR24Application.onCreate() with the application instance. */
     public static void init(Object application) {
         try {
+            context = (Context) application;
             final SharedPreferences prefs =
                 ((Context) application).getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             Map<String, String> cached = parse(prefs.getString(KEY_LIST, null));
@@ -131,12 +137,69 @@ public final class Fr24AirportStreams {
         }
     }
 
-    /** Whether the carousel showing these images belongs to an airport with a stream. */
-    public static boolean hasStream(List<?> images) {
-        return videoFor(images) != null;
+    /** Called for every airport record the app creates, so it must stay cheap. */
+    public static void rememberId(int id, String iata) {
+        if (iata != null && streams.containsKey(iata)) {
+            airportById.put(id, iata);
+        }
     }
 
-    static String videoFor(List<?> images) {
+    /** Called with rememberId; the parameters follow the airport record's constructor. */
+    public static void rememberDetails(String iata, String icao, String lid, String name, String city, String country) {
+        if (iata != null && streams.containsKey(iata)) {
+            String codes = icao == null || icao.isEmpty() ? iata : iata + " / " + icao;
+            details.put(iata, new String[] {name, codes, country});
+        }
+    }
+
+    static boolean hasStream(int airportId) {
+        String iata = airportById.get(airportId);
+        return iata != null && streams.containsKey(iata);
+    }
+
+    static Context context() {
+        return context;
+    }
+
+    static String nameOf(String iata) {
+        String[] known = details.get(iata);
+        return known == null || known[0] == null ? iata : known[0];
+    }
+
+    /** For example a flag followed by "ACE / GCRR". */
+    static String codesOf(String iata) {
+        String[] known = details.get(iata);
+        if (known == null) {
+            return iata;
+        }
+        String flag = flagOf(known[2]);
+        return flag.isEmpty() ? known[1] : flag + "  " + known[1];
+    }
+
+    /** Flag emoji for an English country name, or an empty string when it is not recognised. */
+    private static String flagOf(String country) {
+        if (country != null) {
+            for (String iso : Locale.getISOCountries()) {
+                if (new Locale("", iso).getDisplayCountry(Locale.ENGLISH).equalsIgnoreCase(country.trim())) {
+                    int base = 0x1F1E6 - 'A';
+                    return new String(Character.toChars(base + iso.charAt(0)))
+                        + new String(Character.toChars(base + iso.charAt(1)));
+                }
+            }
+        }
+        return "";
+    }
+
+    /** Whether the carousel showing these images belongs to an airport with a stream. */
+    public static boolean hasStream(List<?> images) {
+        return videoOf(airportFor(images)) != null;
+    }
+
+    static String videoOf(String iata) {
+        return iata == null ? null : streams.get(iata);
+    }
+
+    static String airportFor(List<?> images) {
         try {
             if (images == null || airportByImage.isEmpty()) {
                 return null;
@@ -145,7 +208,7 @@ public final class Fr24AirportStreams {
                 String url = text(image, "getUrl");
                 String code = url == null ? null : airportByImage.get(url);
                 if (code != null) {
-                    return streams.get(code);
+                    return code;
                 }
             }
         } catch (Throwable t) {

@@ -9,8 +9,13 @@ import app.morphe.patcher.patch.stringOption
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.template.patches.shared.Constants.FLIGHTRADAR_COMPATIBILITY
 import app.template.patches.shared.clearBody
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val STREAMS = "Lapp/template/extension/extension/Fr24AirportStreams;"
+private const val PINS = "Lapp/template/extension/extension/Fr24StreamPins;"
 private const val BRIDGE = "Lapp/template/extension/extension/Fr24StreamBridge;"
 
 // ImageCarousel(modifier, images, Boolean, state, onClick, content, composer, changed): the
@@ -36,6 +41,28 @@ val AirportPanelResponseFingerprint = Fingerprint(
     parameters = listOf(
         "L", "Lcom/flightradar24free/entity/AirportResponse;", "Z", "Ljava/lang/Integer;", "L",
     ),
+)
+
+// AirportData(id, latitude, longitude, altitude, iata, icao, lid, name, city, country, size,
+// countryId, timezone).
+val AirportDataConstructorFingerprint = Fingerprint(
+    name = "<init>",
+    parameters = listOf(
+        "I", "D", "D", "I", "Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/String;",
+        "Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/String;", "I", "I", "L",
+    ),
+    custom = { _, classDef -> classDef.sourceFile == "AirportData.kt" },
+)
+
+// addAirportMarker(map, icons, position, airportId, title, selected, size): every airport pin
+// on the live map goes through this helper.
+val AirportMarkerFingerprint = Fingerprint(
+    returnType = "Lcom/google/android/gms/maps/model/Marker;",
+    parameters = listOf(
+        "Lcom/google/android/gms/maps/GoogleMap;", "L", "Lcom/google/android/gms/maps/model/LatLng;",
+        "I", "Ljava/lang/String;", "Z", "I",
+    ),
+    custom = { _, classDef -> classDef.sourceFile == "MapHelper.kt" },
 )
 
 val StreamListUrlFingerprint = Fingerprint(
@@ -79,6 +106,31 @@ val flightradarAirportStreamsPatch = bytecodePatch(
             0,
             "invoke-static/range {p1 .. p2}, $STREAMS->remember(Ljava/lang/Object;Ljava/lang/Object;)V",
         )
+
+        // Doubles take two registers, so the id is p1 and the six strings start at p7.
+        AirportDataConstructorFingerprint.method.apply {
+            val end = implementation!!.instructions.indexOfLast { it.opcode == Opcode.RETURN_VOID }
+            addInstructions(
+                end,
+                """
+                invoke-static {p1, p7}, $STREAMS->rememberId(ILjava/lang/String;)V
+                invoke-static/range {p7 .. p12}, $STREAMS->rememberDetails(${"Ljava/lang/String;".repeat(6)})V
+                """.trimIndent(),
+            )
+        }
+
+        AirportMarkerFingerprint.method.apply {
+            val add = implementation!!.instructions.indexOfFirst { instruction ->
+                val called = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+                called?.definingClass == "Lcom/google/android/gms/maps/GoogleMap;" &&
+                    called.parameterTypes.singleOrNull()?.toString() ==
+                    "Lcom/google/android/gms/maps/model/MarkerOptions;"
+            }
+            val options = getInstruction<FiveRegisterInstruction>(add).registerD
+            addInstructions(add, "invoke-static {v$options}, $PINS->badge(Ljava/lang/Object;)V")
+            // The helper reuses the register of "selected", so read it on entry.
+            addInstructions(0, "invoke-static {p3, p5, p6}, $PINS->begin(IZI)V")
+        }
 
         val androidView = ComposeAndroidViewFingerprint.method
         val types = androidView.parameterTypes.map { it.toString() }

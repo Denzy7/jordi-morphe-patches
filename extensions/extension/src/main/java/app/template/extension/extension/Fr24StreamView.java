@@ -7,9 +7,12 @@ import android.content.ContextWrapper;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.text.TextUtils;
 import android.util.Log;
 import android.util.LruCache;
 import android.view.Gravity;
@@ -59,6 +62,7 @@ public final class Fr24StreamView extends LinearLayout {
     private final TextView photosTab;
     private final TextView popOut;
 
+    private String airport;
     private String video;
     private List<String[]> photos = new ArrayList<>();
     private int photo;
@@ -115,7 +119,8 @@ public final class Fr24StreamView extends LinearLayout {
     }
 
     /** Called on every recomposition, so it must do nothing when nothing changed. */
-    void show(String newVideo, List<String[]> newPhotos) {
+    void show(String newAirport, List<String[]> newPhotos) {
+        String newVideo = Fr24AirportStreams.videoOf(newAirport);
         boolean sameVideo = newVideo == null ? video == null : newVideo.equals(video);
         if (sameVideo && newPhotos.size() == photos.size()) {
             return;
@@ -123,6 +128,7 @@ public final class Fr24StreamView extends LinearLayout {
         if (!sameVideo) {
             stopPlayer();
         }
+        airport = newAirport;
         video = newVideo;
         photos = newPhotos;
         photo = 0;
@@ -353,13 +359,17 @@ public final class Fr24StreamView extends LinearLayout {
         window.setBackgroundColor(BAR);
         window.setElevation(dp(12));
         int width = Math.min(dp(300), activity.getResources().getDisplayMetrics().widthPixels * 3 / 4);
-        int header = dp(36);
+        final int header = dp(48);
         FrameLayout.LayoutParams body = new FrameLayout.LayoutParams(-1, -1);
         body.topMargin = header;
         window.addView(moving, body);
 
-        TextView handle = label("Live  \u2022  drag to move", 12);
+        LinearLayout handle = new LinearLayout(activity);
+        handle.setOrientation(VERTICAL);
         handle.setGravity(Gravity.CENTER_VERTICAL);
+        handle.setPadding(0, 0, dp(48), 0);
+        handle.addView(headerLine(Fr24AirportStreams.nameOf(airport), 13));
+        handle.addView(headerLine(Fr24AirportStreams.codesOf(airport), 11));
         window.addView(handle, new FrameLayout.LayoutParams(-1, header));
         TextView close = label("\u2715", 16);
         close.setGravity(Gravity.CENTER);
@@ -376,6 +386,28 @@ public final class Fr24StreamView extends LinearLayout {
                 View root = (View) window.getParent();
                 window.setX(clamp(event.getRawX() + grab[0], root.getWidth() - window.getWidth()));
                 window.setY(clamp(event.getRawY() + grab[1], root.getHeight() - window.getHeight()));
+            }
+            return true;
+        });
+
+        View grip = new Grip(activity);
+        grip.setContentDescription("Resize live stream");
+        window.addView(grip, new FrameLayout.LayoutParams(dp(36), dp(36), Gravity.BOTTOM | Gravity.END));
+        final float[] start = new float[2];
+        grip.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                start[0] = event.getRawX();
+                start[1] = window.getWidth();
+            } else if (event.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                View root = (View) window.getParent();
+                // Follows the finger sideways, keeps 16:9 and stays on the screen.
+                float widest = Math.min(root.getWidth() - window.getX(),
+                    (root.getHeight() - window.getY() - header) * 16 / 9);
+                float wanted = start[1] + event.getRawX() - start[0];
+                ViewGroup.LayoutParams size = window.getLayoutParams();
+                size.width = Math.round(Math.max(dp(200), Math.min(wanted, widest)));
+                size.height = size.width * 9 / 16 + header;
+                window.setLayoutParams(size);
             }
             return true;
         });
@@ -400,6 +432,35 @@ public final class Fr24StreamView extends LinearLayout {
                 }
             }
         });
+    }
+
+    private TextView headerLine(String text, int size) {
+        TextView line = label(text, size);
+        line.setPadding(dp(12), 0, 0, 0);
+        line.setSingleLine(true);
+        line.setEllipsize(TextUtils.TruncateAt.END);
+        return line;
+    }
+
+    /** Diagonal lines in the bottom right corner. */
+    private static final class Grip extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Grip(Context context) {
+            super(context);
+            paint.setColor(Color.WHITE);
+            paint.setStrokeWidth(getResources().getDisplayMetrics().density * 1.5f);
+            paint.setShadowLayer(3, 0, 0, Color.BLACK);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float edge = getWidth() * 0.9f;
+            for (int i = 1; i <= 3; i++) {
+                float length = getWidth() * 0.15f * i;
+                canvas.drawLine(edge - length, edge, edge, edge - length, paint);
+            }
+        }
     }
 
     private static float clamp(float value, int max) {

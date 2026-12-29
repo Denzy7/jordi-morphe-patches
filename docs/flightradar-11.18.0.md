@@ -56,10 +56,16 @@ The airport panel is Jetpack Compose, so there is no layout to edit. Its photos 
   image URLs belong to an airport with a stream.
 * `Lph9;.c` then calls Compose's `AndroidView` (`Ll81;.a`) with `Fr24StreamView` for those images
   and returns. The patch adds the app's renamed `Function1` interface to `Fr24StreamBridge`.
+* Every airport pin on the live map is made by `Lmrb;.a` (`MapHelper.kt`), which gets the
+  airport id. The badge is drawn onto the app's own pin image just before the marker is added.
+  The `Lfy;` (`AirportData.kt`) constructor supplies the id, codes, name and country.
+* Playback swaps pin images itself (`Lnq8;.a`, `Ltq8;.y1`), so a pin tapped there is expected to
+  lose its badge.
 * The player page uses the package name as its base URL, so that YouTube receives a referrer.
 
 Tested on the device below at Lanzarote: playing, photo swiping, fullscreen and Back, popping
-out, dragging and closing, pausing on leaving the app, and opening the YouTube app. Nairobi,
+out, dragging, resizing and closing, pausing on leaving the app, opening the YouTube app, and
+the badge on the normal and the selected pin. Nairobi,
 which has no stream, keeps the original carousel. Not tested: rotation, tablets, the other
 airports in the app, and downloading the stream list, which is not published yet.
 

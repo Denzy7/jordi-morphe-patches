@@ -51,7 +51,9 @@ workflow in this fork from `open-data/build_data.py`.
 Airports with a Flightradar24 YouTube live stream get **Live** and **Photos** tabs in the picture
 area, as on the website. The stream plays in YouTube's own embedded player, adverts included,
 and only loads after a tap. **Pop out** moves it to a floating window over the map and
-**YouTube** opens it in the YouTube app. Other airports are unchanged.
+**YouTube** opens it in the YouTube app. The floating window can be dragged by its header and
+resized from the bottom right corner. The map pins of these airports carry a camera badge. Other
+airports are unchanged.
 
 The airports are listed in [`open-data/airport_streams.json`](open-data/airport_streams.json),
 which the app downloads at startup, so a changed stream link does not need a new build.
