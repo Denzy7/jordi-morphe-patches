@@ -61,6 +61,8 @@ public final class Fr24StreamView extends LinearLayout {
     private final TextView liveTab;
     private final TextView photosTab;
     private final TextView popOut;
+    private final TextView youTube;
+    private final TextView audio;
 
     private String airport;
     private String video;
@@ -102,7 +104,21 @@ public final class Fr24StreamView extends LinearLayout {
         photosTab = tab(bar, "Photos", v -> select(false));
         bar.addView(new View(context), new LayoutParams(0, 1, 1));
         popOut = tab(bar, "Pop out", v -> popOut());
-        tab(bar, "YouTube \u2197", v -> openExternally(watchUrl()));
+        youTube = tab(bar, "YouTube \u2197", v -> openExternally(watchUrl()));
+        audio = tab(bar, "ATC", v -> {
+            Activity activity = activityOf(getContext());
+            if (activity != null) {
+                Fr24AirportAudio.toggle(activity, airport);
+            }
+        });
+        audio.setOnLongClickListener(v -> {
+            Activity activity = activityOf(getContext());
+            if (activity != null) {
+                Fr24AirportAudio.edit(activity, airport);
+            }
+            return true;
+        });
+        audio.setVisibility(Fr24AirportAudio.isEnabled() ? VISIBLE : GONE);
         addView(bar, new LayoutParams(-1, dp(44)));
     }
 
@@ -121,8 +137,9 @@ public final class Fr24StreamView extends LinearLayout {
     /** Called on every recomposition, so it must do nothing when nothing changed. */
     void show(String newAirport, List<String[]> newPhotos) {
         String newVideo = Fr24AirportStreams.videoOf(newAirport);
+        boolean sameAirport = newAirport == null ? airport == null : newAirport.equals(airport);
         boolean sameVideo = newVideo == null ? video == null : newVideo.equals(video);
-        if (sameVideo && newPhotos.size() == photos.size()) {
+        if (sameAirport && sameVideo && newPhotos.size() == photos.size()) {
             return;
         }
         if (!sameVideo) {
@@ -132,7 +149,14 @@ public final class Fr24StreamView extends LinearLayout {
         video = newVideo;
         photos = newPhotos;
         photo = 0;
-        select(live);
+        liveTab.setVisibility(video == null ? GONE : VISIBLE);
+        youTube.setVisibility(video == null ? GONE : VISIBLE);
+        select(video != null && (live || !sameAirport));
+        markAudio();
+    }
+
+    private void markAudio() {
+        audio.setTextColor(Fr24AirportAudio.isPlaying(airport) ? ACCENT : Color.WHITE);
     }
 
     private void select(boolean showLive) {
@@ -478,6 +502,13 @@ public final class Fr24StreamView extends LinearLayout {
         if (window != null && window.getParent() instanceof ViewGroup) {
             ((ViewGroup) window.getParent()).removeView(window);
         }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        Fr24AirportAudio.setListener(this::markAudio);
+        markAudio();
     }
 
     @Override

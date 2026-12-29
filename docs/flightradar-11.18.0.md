@@ -71,6 +71,22 @@ airports, the floating window at SXM, LGA, MSY and RNO, and rotation at MSY. Not
 the smallest pins, Playback, rotating with the window near a screen edge, and downloading the
 stream list, which is not published yet.
 
+## Airport audio
+
+The patch only makes `Fr24AirportAudio.isEnabled()` return true; the button belongs to the tab bar
+of the live streams patch, which then replaces the carousel of every airport with photos.
+
+* The app's network security config allows cleartext only to `127.0.0.1`. `Fr24LocalProxy` relays
+  `http` streams through there, so the config stays unchanged. Absolute `http` addresses inside an
+  HLS playlist are not relayed.
+* `MediaPlayer` buffers too much of a 16 kbps stream when given its URL (37 seconds in one test), so
+  `Fr24LiveSource` feeds it the bytes as they arrive (6 seconds for the same stream). HLS still
+  uses the URL.
+
+Tested on the device below: MP3 at 16 and 32 kbps and HLS from a local server through the relay, an
+MP3 stream over `https`, a missing address, closing the panel, leaving the app, and starting a live
+video while the audio plays. Not tested: AAC without HLS and a receiver on the home network.
+
 ## Verification performed
 
 On 2026-12-29 the patch sources were compiled with `kotlinc` against the patcher bundled in

@@ -112,7 +112,7 @@ public final class Fr24AirportStreams {
                 if (field.getType() == String.class) {
                     field.setAccessible(true);
                     Object value = field.get(airport);
-                    if (value != null && streams.containsKey(value)) {
+                    if (value != null && isWanted((String) value)) {
                         code = (String) value;
                         break;
                     }
@@ -130,7 +130,6 @@ public final class Fr24AirportStreams {
                         airportByImage.put(url, code);
                     }
                 }
-                Log.i(TAG, code + " has a stream");
             }
         } catch (Throwable t) {
             Log.w(TAG, "remember failed", t);
@@ -146,10 +145,16 @@ public final class Fr24AirportStreams {
 
     /** Called with rememberId; the parameters follow the airport record's constructor. */
     public static void rememberDetails(String iata, String icao, String lid, String name, String city, String country) {
-        if (iata != null && streams.containsKey(iata)) {
+        // With audio every airport needs its name, because any of them can be given a stream.
+        if (iata != null && (Fr24AirportAudio.isEnabled() || streams.containsKey(iata))) {
             String codes = icao == null || icao.isEmpty() ? iata : iata + " / " + icao;
             details.put(iata, new String[] {name, codes, country});
         }
+    }
+
+    /** Whether this airport's photo carousel is replaced. */
+    private static boolean isWanted(String iata) {
+        return streams.containsKey(iata) || (Fr24AirportAudio.isEnabled() && details.containsKey(iata));
     }
 
     static boolean hasStream(int airportId) {
@@ -190,9 +195,10 @@ public final class Fr24AirportStreams {
         return "";
     }
 
-    /** Whether the carousel showing these images belongs to an airport with a stream. */
+    /** Whether the carousel showing these images belongs to an airport with tabs. */
     public static boolean hasStream(List<?> images) {
-        return videoOf(airportFor(images)) != null;
+        String iata = airportFor(images);
+        return iata != null && isWanted(iata);
     }
 
     static String videoOf(String iata) {

@@ -4,7 +4,7 @@ This is a fork of [jagjordi/morphe-patches](https://github.com/jagjordi/morphe-p
 maintained by [sqfreak](https://github.com/sqfreak). It adds Flightradar24 11.18.0
 support on top of the upstream patch set.
 
-Patches for use with Morphe. The bundle contains five Flightradar24 patches, one CalTopo
+Patches for use with Morphe. The bundle contains six Flightradar24 patches, one CalTopo
 patch and one universal patch.
 
 ## About
@@ -57,6 +57,17 @@ airports are unchanged.
 
 The airports are listed in [`open-data/airport_streams.json`](open-data/airport_streams.json),
 which the app downloads at startup, so a changed stream link does not need a new build.
+
+### Airport audio
+
+Off by default. Adds an **ATC** button to the picture area of airports that have photos. Tap it to
+enter the address of an audio stream for that airport, such as your own receiver, and tap again to
+play or stop. Hold it to change or remove the address. MP3, AAC and m3u8 streams work over `https`
+or `http`; `.pls` and plain `.m3u` playlists do not. A label over the map stops the sound, which
+also stops when you leave the app.
+
+No addresses are included. Check the terms of the service you connect to: LiveATC, for example,
+asks to be consulted before anyone links directly to a stream.
 
 ### Open weather radar
 
