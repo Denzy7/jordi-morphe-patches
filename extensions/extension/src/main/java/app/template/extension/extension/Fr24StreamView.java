@@ -114,7 +114,7 @@ public final class Fr24StreamView extends LinearLayout {
         audio.setOnLongClickListener(v -> {
             Activity activity = activityOf(getContext());
             if (activity != null) {
-                Fr24AirportAudio.edit(activity, airport);
+                Fr24AirportAudio.choose(activity, airport);
             }
             return true;
         });

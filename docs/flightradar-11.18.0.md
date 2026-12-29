@@ -83,7 +83,10 @@ of the live streams patch, which then replaces the carousel of every airport wit
   `Fr24LiveSource` feeds it the bytes as they arrive (6 seconds for the same stream). HLS still
   uses the URL.
 
-Tested on the device below: MP3 at 16 and 32 kbps and HLS from a local server through the relay, an
+* `Fr24AudioList` keeps the named streams of each airport as JSON in the app's preferences, and reads
+  the single bare address that the first version saved.
+
+Tested on the device below: adding, renaming, switching and deleting saved streams, MP3 at 16 and 32 kbps and HLS from a local server through the relay, an
 MP3 stream over `https`, a missing address, closing the panel, leaving the app, and starting a live
 video while the audio plays. Not tested: AAC without HLS and a receiver on the home network.
 

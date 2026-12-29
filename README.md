@@ -62,7 +62,8 @@ which the app downloads at startup, so a changed stream link does not need a new
 
 Off by default. Adds an **ATC** button to the picture area of airports that have photos. Tap it to
 enter the address of an audio stream for that airport, such as your own receiver, and tap again to
-play or stop. Hold it to change or remove the address. MP3, AAC and m3u8 streams work over `https`
+play or stop. Hold it for the airport's saved streams, where you can switch between them, add more,
+and rename, change or delete each one. Pasting `Name: https://...` fills in both parts. MP3, AAC and m3u8 streams work over `https`
 or `http`; `.pls` and plain `.m3u` playlists do not. A label over the map stops the sound, which
 also stops when you leave the app.
 
