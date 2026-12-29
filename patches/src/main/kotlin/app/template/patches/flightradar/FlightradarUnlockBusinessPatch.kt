@@ -10,11 +10,16 @@ package app.template.patches.flightradar
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.stringOption
 import app.template.patches.shared.Constants.FLIGHTRADAR_COMPATIBILITY
 import app.template.patches.shared.clearBody
 import app.template.patches.shared.ensureRegisters
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 // ════════════════════════════════════════════════════════════════════════════════
 // Strategy (11.16.1)
@@ -126,14 +131,26 @@ val flightradarUnlockBusinessPatch = bytecodePatch(
         // fingerprint verifies that the String mapper it delegates to still
         // contains the "Basic" literal, and the string mapper is patched below.
         val tierEnumMethod = EcfGetSubscriptionTierEnumFingerprint.method
+        // The constant's field name is R8 output and shifts between releases (h in 11.16.1,
+        // i in 11.18.0, where h is Gold), so find the field that <clinit> stores right
+        // after loading the "BUSINESS" enum name.
+        val enumType = tierEnumMethod.returnType
+        val businessField = classDefBy(enumType).methods
+            .first { it.name == "<clinit>" }
+            .implementation!!.instructions
+            .dropWhile { ((it as? ReferenceInstruction)?.reference as? StringReference)?.string != "BUSINESS" }
+            .firstNotNullOfOrNull { instruction ->
+                ((instruction as? ReferenceInstruction)?.reference as? FieldReference)
+                    ?.takeIf { instruction.opcode == Opcode.SPUT_OBJECT && it.type == enumType }
+                    ?.name
+            } ?: throw PatchException("No Business constant in $enumType")
         EcfGetSubscriptionTierFingerprint.method.apply {
             clearBody()
             addInstructions(0, "const-string v0, \"Business\"\nreturn-object v0")
         }
         tierEnumMethod.apply {
             clearBody()
-            val enumType = returnType
-            addInstructions(0, "sget-object v0, $enumType->h:$enumType\nreturn-object v0")
+            addInstructions(0, "sget-object v0, $enumType->$businessField:$enumType\nreturn-object v0")
         }
 
         // ── Layer 3: feature flags ────────────────────────────────────────────
