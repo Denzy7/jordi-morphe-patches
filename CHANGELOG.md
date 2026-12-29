@@ -1,3 +1,9 @@
+## [1.1.1](https://github.com/Denzy7/jordi-morphe-patches/compare/v1.1.0...v1.1.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* **flightradar:** restore backups on systems that fail to open files read-only ([be37c64](https://github.com/Denzy7/jordi-morphe-patches/commit/be37c64ef00532aa5436626020c7fb4301667247))
+
 ## [1.1.0](https://github.com/Denzy7/jordi-morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-29)
 
 ### 🐛 Bug Fixes
