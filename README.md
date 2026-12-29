@@ -4,7 +4,7 @@ This is a fork of [jagjordi/morphe-patches](https://github.com/jagjordi/morphe-p
 maintained by [sqfreak](https://github.com/sqfreak). It adds Flightradar24 11.18.0
 support on top of the upstream patch set.
 
-Patches for use with Morphe. The bundle contains four Flightradar24 patches, one CalTopo
+Patches for use with Morphe. The bundle contains five Flightradar24 patches, one CalTopo
 patch and one universal patch.
 
 ## About
@@ -45,6 +45,16 @@ are downloaded once a month from the `open-data` prerelease of the upstream
 [jagjordi/morphe-patches](https://github.com/jagjordi/morphe-patches) repository and stored in
 the app's private files directory. The bundle can be rebuilt by the "Open data bundle"
 workflow in this fork from `open-data/build_data.py`.
+
+### Airport live streams
+
+Airports with a Flightradar24 YouTube live stream get **Live** and **Photos** tabs in the picture
+area, as on the website. The stream plays in YouTube's own embedded player, adverts included,
+and only loads after a tap. **Pop out** moves it to a floating window over the map and
+**YouTube** opens it in the YouTube app. Other airports are unchanged.
+
+The airports are listed in [`open-data/airport_streams.json`](open-data/airport_streams.json),
+which the app downloads at startup, so a changed stream link does not need a new build.
 
 ### Open weather radar
 
@@ -103,6 +113,9 @@ create one in the Google Cloud console or with `gcloud`.
 
 `adsbApiUrl` (Open data for premium fields): base URL of a readsb style v2 API, queried as
 `<url><hex>`. Defaults to api.adsb.lol.
+
+`streamListUrl` (Airport live streams): JSON object mapping IATA airport codes to YouTube
+video ids.
 
 `radarIndexUrl` (Open weather radar): RainViewer weather maps index.
 

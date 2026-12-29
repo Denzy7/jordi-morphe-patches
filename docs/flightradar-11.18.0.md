@@ -47,6 +47,22 @@ the tier patches alone do not cover logged-out users:
 * **Upgrade button:** the login observer `Lnkb;.a` shows "Unlock 60+ features" whenever nobody is
   logged in, and only consults `J()` otherwise. The logged-out branch is removed.
 
+## Airport live streams
+
+The airport panel is Jetpack Compose, so there is no layout to edit. Its photos are drawn by
+`Lph9;.c` (`ImageCarousel.kt`), which receives only the image list:
+
+* `Lrh0;.x0` gets the airport and the server response together, so the extension remembers which
+  image URLs belong to an airport with a stream.
+* `Lph9;.c` then calls Compose's `AndroidView` (`Ll81;.a`) with `Fr24StreamView` for those images
+  and returns. The patch adds the app's renamed `Function1` interface to `Fr24StreamBridge`.
+* The player page uses the package name as its base URL, so that YouTube receives a referrer.
+
+Tested on the device below at Lanzarote: playing, photo swiping, fullscreen and Back, popping
+out, dragging and closing, pausing on leaving the app, and opening the YouTube app. Nairobi,
+which has no stream, keeps the original carousel. Not tested: rotation, tablets, the other
+airports in the app, and downloading the stream list, which is not published yet.
+
 ## Verification performed
 
 On 2026-12-29 the patch sources were compiled with `kotlinc` against the patcher bundled in
