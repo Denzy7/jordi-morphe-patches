@@ -113,6 +113,7 @@ public final class Fr24StreamView extends LinearLayout {
                 return true;
             });
         }
+        liveTab.setPadding(dp(12), dp(4), dp(8), dp(4));
         photosTab = tab(bar, "Photos", v -> select(false));
         bar.addView(new View(context), new LayoutParams(0, 1, 1));
         popOut = tab(bar, "Pop out", v -> popOut());
@@ -161,7 +162,8 @@ public final class Fr24StreamView extends LinearLayout {
         video = newVideo;
         photos = newPhotos;
         photo = 0;
-        liveTab.setText(video == null ? "+ Live" : "\u25CF Live");
+        // The trailing space keeps low density screens from cutting off the last letter.
+        liveTab.setText((video == null ? "+ Live" : "\u25CF Live") + "\u00A0");
         liveTab.setVisibility(video == null && !Fr24Cameras.isEnabled() ? GONE : VISIBLE);
         youTube.setVisibility(video == null ? GONE : VISIBLE);
         select(video != null && (live || !sameAirport));

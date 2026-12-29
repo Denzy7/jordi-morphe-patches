@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.ContextThemeWrapper;
 import android.widget.Toast;
@@ -15,6 +16,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -87,6 +89,9 @@ public final class Fr24Backup {
                     String message;
                     try {
                         message = request == SAVE ? save(context, file) : restore(context, file);
+                    } catch (UnreadableException e) {
+                        Log.w(TAG, "Backup failed", e);
+                        message = "Android could not open this file. Try picking it from Downloads or Recent";
                     } catch (Throwable t) {
                         Log.w(TAG, "Backup failed", t);
                         message = request == SAVE ? "The backup could not be saved" : "This is not a usable backup file";
@@ -134,17 +139,7 @@ public final class Fr24Backup {
     }
 
     private static String restore(Context context, Uri file) throws Exception {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (InputStream in = context.getContentResolver().openInputStream(file)) {
-            byte[] buffer = new byte[8192];
-            for (int n; (n = in.read(buffer)) != -1; ) {
-                bytes.write(buffer, 0, n);
-                if (bytes.size() > LIMIT) {
-                    throw new IllegalArgumentException("Too large");
-                }
-            }
-        }
-        JSONObject root = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+        JSONObject root = new JSONObject(read(context, file));
         if (!FORMAT.equals(root.optString("format"))) {
             throw new IllegalArgumentException("Not a backup");
         }
@@ -154,6 +149,47 @@ public final class Fr24Backup {
         int cameras = add(context, root.optJSONObject("cameras"), Fr24Cameras.KIND);
         Fr24Cameras.load(context);
         return "Restored. New bookmarks: " + marks + ", audio streams: " + audio + ", cameras: " + cameras;
+    }
+
+    private static String read(Context context, Uri file) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (InputStream in = open(context, file)) {
+            byte[] buffer = new byte[8192];
+            for (int n; (n = in.read(buffer)) != -1; ) {
+                bytes.write(buffer, 0, n);
+                if (bytes.size() > LIMIT) {
+                    throw new IllegalArgumentException("Too large");
+                }
+            }
+        }
+        return new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /** Some systems, such as Waydroid, crash on opening a stored file for reading only. */
+    private static InputStream open(Context context, Uri file) throws UnreadableException {
+        try {
+            InputStream in = context.getContentResolver().openInputStream(file);
+            if (in != null) {
+                return in;
+            }
+        } catch (Exception e) {
+            Log.i(TAG, "Not readable, trying another way: " + e);
+        }
+        try {
+            ParcelFileDescriptor descriptor = context.getContentResolver().openFileDescriptor(file, "rw");
+            if (descriptor != null) {
+                return new ParcelFileDescriptor.AutoCloseInputStream(descriptor);
+            }
+        } catch (Exception e) {
+            throw new UnreadableException(e);
+        }
+        throw new UnreadableException(null);
+    }
+
+    private static final class UnreadableException extends IOException {
+        UnreadableException(Exception cause) {
+            super("The file cannot be opened", cause);
+        }
     }
 
     private static int add(Context context, JSONObject lists, Fr24ListDialog.Kind kind) {
