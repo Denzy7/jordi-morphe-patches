@@ -1,7 +1,81 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "patches": [
+    {
+      "name": "Airport audio",
+      "description": "Adds an ATC button to the picture area of airports. It plays an audio stream from an address you enter for that airport, such as your own receiver. No addresses are included.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.flightradar24free",
+          "name": "Flightradar24",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#327CB5",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "11.18.0",
+              "versionCodes": {
+                "ARM64_V8A": 111800000,
+                "ARMEABI_V7A": 111800000,
+                "X86_64": 111800000,
+                "X86": 111800000
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Airport live streams",
+      "description": "Adds Live and Photos tabs to the picture area of airports that have a Flightradar24 YouTube live stream, as on the website. The stream plays in YouTube's embedded player, in the panel or in a floating window, or opens in the YouTube app.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.flightradar24free",
+          "name": "Flightradar24",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#327CB5",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "11.18.0",
+              "versionCodes": {
+                "ARM64_V8A": 111800000,
+                "ARMEABI_V7A": 111800000,
+                "X86_64": 111800000,
+                "X86": 111800000
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "streamListUrl",
+          "title": "Stream list URL",
+          "description": "JSON object that maps IATA airport codes to YouTube video ids. A built-in list is used until it loads.",
+          "required": false,
+          "type": "kotlin.String",
+          "default": null,
+          "values": null
+        }
+      ]
+    },
     {
       "name": "Bookmarks without account",
       "description": "Stores bookmarks on the device when no Flightradar24 account is signed in, so aircraft, flights, airports and locations can be bookmarked without creating an account. Flight details for bookmarked aircraft and flights come from the public Flightradar24 search endpoint. With an account signed in the server bookmarks are used as before.",
@@ -18,12 +92,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "11.16.1",
+              "version": "11.18.0",
               "versionCodes": {
-                "ARM64_V8A": 111610000,
-                "ARMEABI_V7A": 111610000,
-                "X86_64": 111610000,
-                "X86": 111610000
+                "ARM64_V8A": 111800000,
+                "ARMEABI_V7A": 111800000,
+                "X86_64": 111800000,
+                "X86": 111800000
               },
               "isExperimental": false,
               "minSdk": null,
@@ -58,6 +132,38 @@
       ]
     },
     {
+      "name": "Custom airport cameras",
+      "description": "Lets you add YouTube videos and live streams to any airport, next to Flightradar24's own live streams.",
+      "default": false,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.flightradar24free",
+          "name": "Flightradar24",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#327CB5",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "11.18.0",
+              "versionCodes": {
+                "ARM64_V8A": 111800000,
+                "ARMEABI_V7A": 111800000,
+                "X86_64": 111800000,
+                "X86": 111800000
+              },
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Open data for premium fields",
       "description": "Fills the aircraft panel fields that the Flightradar24 server withholds from non-subscribers using open data: extended Mode S values (IAS, TAS, Mach, outside air temperature, GPS altitude and wind) from the adsb.lol and adsb.fi public APIs, serial number and aircraft age from the OpenSky Network aircraft database, and the flight information region from VATSpy boundaries. The aircraft and FIR data are downloaded once a month from a GitHub release. Values the server does send are never replaced.",
       "default": true,
@@ -73,12 +179,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "11.16.1",
+              "version": "11.18.0",
               "versionCodes": {
-                "ARM64_V8A": 111610000,
-                "ARMEABI_V7A": 111610000,
-                "X86_64": 111610000,
-                "X86": 111610000
+                "ARM64_V8A": 111800000,
+                "ARMEABI_V7A": 111800000,
+                "X86_64": 111800000,
+                "X86": 111800000
               },
               "isExperimental": false,
               "minSdk": null,
@@ -124,12 +230,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "11.16.1",
+              "version": "11.18.0",
               "versionCodes": {
-                "ARM64_V8A": 111610000,
-                "ARMEABI_V7A": 111610000,
-                "X86_64": 111610000,
-                "X86": 111610000
+                "ARM64_V8A": 111800000,
+                "ARMEABI_V7A": 111800000,
+                "X86_64": 111800000,
+                "X86": 111800000
               },
               "isExperimental": false,
               "minSdk": null,
@@ -166,12 +272,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "11.16.1",
+              "version": "11.18.0",
               "versionCodes": {
-                "ARM64_V8A": 111610000,
-                "ARMEABI_V7A": 111610000,
-                "X86_64": 111610000,
-                "X86": 111610000
+                "ARM64_V8A": 111800000,
+                "ARMEABI_V7A": 111800000,
+                "X86_64": 111800000,
+                "X86": 111800000
               },
               "isExperimental": false,
               "minSdk": null,

@@ -168,19 +168,22 @@ builds are produced locally.
 ## Patches list
 
 <!-- PATCHES_START EXPANDED -->
-> **[v1.0.1](https://github.com/sqfreak/jordi-morphe-patches/releases/tag/v1.0.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;6 patches total
+> **[v1.1.0](https://github.com/Denzy7/jordi-morphe-patches/releases/tag/v1.1.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;9 patches total
 <details open>
-<summary>📦 Flightradar24&nbsp;&nbsp;•&nbsp;&nbsp;4 patches</summary>
+<summary>📦 Flightradar24&nbsp;&nbsp;•&nbsp;&nbsp;7 patches</summary>
 <br>
 
 **🎯 Supported versions:**
 
-| 11.16.1 |
+| 11.18.0 |
 | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
+| [Airport audio](#airport-audio) | Adds an ATC button to the picture area of airports. It plays an audio stream from an address you enter for that airport, such as your own receiver. No addresses are included. |  |
+| [Airport live streams](#airport-live-streams) | Adds Live and Photos tabs to the picture area of airports that have a Flightradar24 YouTube live stream, as on the website. The stream plays in YouTube's embedded player, in the panel or in a floating window, or opens in the YouTube app. | • Stream list URL |
 | [Bookmarks without account](#bookmarks-without-account) | Stores bookmarks on the device when no Flightradar24 account is signed in, so aircraft, flights, airports and locations can be bookmarked without creating an account. Flight details for bookmarked aircraft and flights come from the public Flightradar24 search endpoint. With an account signed in the server bookmarks are used as before. |  |
+| [Custom airport cameras](#custom-airport-cameras) | Lets you add YouTube videos and live streams to any airport, next to Flightradar24's own live streams. |  |
 | [Open data for premium fields](#open-data-for-premium-fields) | Fills the aircraft panel fields that the Flightradar24 server withholds from non-subscribers using open data: extended Mode S values (IAS, TAS, Mach, outside air temperature, GPS altitude and wind) from the adsb.lol and adsb.fi public APIs, serial number and aircraft age from the OpenSky Network aircraft database, and the flight information region from VATSpy boundaries. The aircraft and FIR data are downloaded once a month from a GitHub release. Values the server does send are never replaced. | • Open data bundle URL<br>• ADS-B aggregator URL |
 | [Open weather radar](#open-weather-radar) | Draws the precipitation radar layers (global, North American and Australian) from RainViewer's public radar tiles when Flightradar24 does not issue weather credentials to the account. Layers that have no open source (satellite cloud, forecast wind, icing, turbulence and lightning) are left as they are. | • Radar index URL |
 | [Unlock Business Premium](#unlock-business-premium) | Unlocks Business-tier features in Flightradar24: ad-free experience, weather layers, ATC routes, 3D view, flight history playback, unlimited saved locations and the country of registration. Works with or without a Flightradar24 account. Serial number and aircraft age stay locked because the server never sends them to non-subscribers. | • Google Maps API key |

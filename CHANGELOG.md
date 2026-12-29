@@ -1,3 +1,21 @@
+## [1.1.0](https://github.com/Denzy7/jordi-morphe-patches/compare/v1.0.1...v1.1.0) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* **flightradar:** hide adverts and the upgrade button when logged out ([5a21999](https://github.com/Denzy7/jordi-morphe-patches/commit/5a21999a332d579ffefbcdcbb1751f9ecbf5c0cf))
+
+### ✨ New Features
+
+* **flightradar:** add airport audio from user supplied streams ([3235be4](https://github.com/Denzy7/jordi-morphe-patches/commit/3235be4adb477ca905110166cd2b0d72b3f1d324))
+* **flightradar:** add airport live streams ([18334ec](https://github.com/Denzy7/jordi-morphe-patches/commit/18334ec40d4b99a9e199790ac04c30f8467d886a))
+* **flightradar:** add custom cameras, backup and background audio ([e98609b](https://github.com/Denzy7/jordi-morphe-patches/commit/e98609bad417319d7311804b6c4722bf8db28b5c))
+* **flightradar:** badge stream airports and improve the floating player ([c65add0](https://github.com/Denzy7/jordi-morphe-patches/commit/c65add076607b46da83a2885c541c7467ebe1e90))
+* **flightradar:** keep a named list of audio streams per airport ([1433b43](https://github.com/Denzy7/jordi-morphe-patches/commit/1433b43cac8c96f11620958396abf8ec007dfd11))
+
+### 🚀 Updated App Support
+
+* **flightradar:** update Flightradar24 to 11.18.0 ([8d9647e](https://github.com/Denzy7/jordi-morphe-patches/commit/8d9647ec0959bbf18c74629a5483da7ac2b99da4))
+
 ## [1.0.1](https://github.com/sqfreak/jordi-morphe-patches/compare/v1.0.0...v1.0.1) (2026-12-05)
 
 ### 🚀 Updated App Support
