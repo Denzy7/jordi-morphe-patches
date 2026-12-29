@@ -66,8 +66,10 @@ The airport panel is Jetpack Compose, so there is no layout to edit. Its photos 
 Tested on the device below at Lanzarote: playing, photo swiping, fullscreen and Back, popping
 out, dragging, resizing and closing, pausing on leaving the app, opening the YouTube app, and
 the badge on the normal and the selected pin. Nairobi,
-which has no stream, keeps the original carousel. Not tested: rotation, tablets, the other
-airports in the app, and downloading the stream list, which is not published yet.
+which has no stream, keeps the original carousel. The tabs were also checked at the other six
+airports, the floating window at SXM, LGA, MSY and RNO, and rotation at MSY. Not tested: tablets,
+the smallest pins, Playback, rotating with the window near a screen edge, and downloading the
+stream list, which is not published yet.
 
 ## Verification performed
 
