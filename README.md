@@ -4,7 +4,7 @@ This is a fork of [jagjordi/morphe-patches](https://github.com/jagjordi/morphe-p
 maintained by [sqfreak](https://github.com/sqfreak). It adds Flightradar24 11.18.0
 support on top of the upstream patch set.
 
-Patches for use with Morphe. The bundle contains six Flightradar24 patches, one CalTopo
+Patches for use with Morphe. The bundle contains seven Flightradar24 patches, one CalTopo
 patch and one universal patch.
 
 ## About
@@ -63,12 +63,27 @@ which the app downloads at startup, so a changed stream link does not need a new
 Off by default. Adds an **ATC** button to the picture area of airports that have photos. Tap it to
 enter the address of an audio stream for that airport, such as your own receiver, and tap again to
 play or stop. Hold it for the airport's saved streams, where you can switch between them, add more,
-and rename, change or delete each one. Pasting `Name: https://...` fills in both parts. MP3, AAC and m3u8 streams work over `https`
-or `http`; `.pls` and plain `.m3u` playlists do not. A label over the map stops the sound, which
-also stops when you leave the app.
+and rename, change or delete each one. Pasting `Name: https://...` fills in both parts.
+MP3, AAC and m3u8 streams work over `https` or `http`; `.pls` and plain `.m3u` playlists do not.
+
+The sound goes on with the app in the background or the screen off. Stop it with the label over the
+map, the player in the notification area, or a headset button. It also stops when headphones are
+unplugged or the app is swiped away. A stream that breaks off is tried again a few times.
 
 No addresses are included. Check the terms of the service you connect to: LiveATC, for example,
 asks to be consulted before anyone links directly to a stream.
+
+### Custom airport cameras
+
+Off by default. Adds **+ Live** to airports that have photos but no camera: tap it and paste the
+link of a YouTube video or live stream. Hold **Live** to switch between an airport's cameras or to
+add, rename or delete your own. Airports with your own camera get the pin badge too.
+
+### Backup
+
+The lists of saved audio streams and cameras have a **Backup** button. It saves both, and the
+bookmarks of "Bookmarks without account", to a file of your choice, because uninstalling the app
+deletes them. Restoring adds what is missing and keeps what is there. The file is plain text.
 
 ### Open weather radar
 

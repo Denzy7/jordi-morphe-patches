@@ -65,8 +65,8 @@ The airport panel is Jetpack Compose, so there is no layout to edit. Its photos 
 
 Tested on the device below at Lanzarote: playing, photo swiping, fullscreen and Back, popping
 out, dragging, resizing and closing, pausing on leaving the app, opening the YouTube app, and
-the badge on the normal and the selected pin. Nairobi,
-which has no stream, keeps the original carousel. The tabs were also checked at the other six
+the badge on the normal and the selected pin. Without
+the audio and camera patches, Nairobi, which has no stream, keeps the original carousel. The tabs were also checked at the other six
 airports, the floating window at SXM, LGA, MSY and RNO, and rotation at MSY. Not tested: tablets,
 the smallest pins, Playback, rotating with the window near a screen edge, and downloading the
 stream list, which is not published yet.
@@ -82,13 +82,36 @@ of the live streams patch, which then replaces the carousel of every airport wit
 * `MediaPlayer` buffers too much of a 16 kbps stream when given its URL (37 seconds in one test), so
   `Fr24LiveSource` feeds it the bytes as they arrive (6 seconds for the same stream). HLS still
   uses the URL.
-
-* `Fr24AudioList` keeps the named streams of each airport as JSON in the app's preferences, and reads
+* `Fr24SavedList` keeps the named streams of each airport as JSON in the app's preferences, and reads
   the single bare address that the first version saved.
+* `Fr24AudioService` is a `mediaPlayback` foreground service, which the patch adds to the manifest
+  with its permission. Its media session provides the player controls and headset buttons.
 
-Tested on the device below: adding, renaming, switching and deleting saved streams, MP3 at 16 and 32 kbps and HLS from a local server through the relay, an
+Tested on the device below: adding, renaming, switching and deleting saved streams, MP3 at 16 and
+32 kbps and HLS from a local server through the relay, an
 MP3 stream over `https`, a missing address, closing the panel, leaving the app, and starting a live
 video while the audio plays. Not tested: AAC without HLS and a receiver on the home network.
+
+In the background: leaving the app, 20 seconds with the screen off, reconnecting after the server
+closed the stream, the headset pause button, and the player card, also on the lock screen. Not
+tested: phone calls, unplugging headphones, swiping the app away and long periods with the screen
+off.
+
+## Custom airport cameras and backup
+
+`Fr24Cameras` keeps its lists like the audio streams, and `videoOf` prefers the user's choice over
+the published list. `Fr24ListDialog` draws the dialogs of both. `Fr24Backup` opens the system file
+picker through a fragment of its own, so the app's activity needs no change.
+
+Tested on the device below: refusing a channel link, adding, playing, switching and deleting a
+camera at an airport with and one without a published stream, the pin badge, saving a backup,
+restoring it twice, and refusing another file. Restoring bookmarks was tested on a PC only.
+
+## Open data fallback
+
+`fetchAdsb` asks opendata.adsb.fi when the first network fails or does not know the aircraft.
+Before, an empty answer from the first network ended the search. Tested on a PC against two fake
+networks.
 
 ## Verification performed
 

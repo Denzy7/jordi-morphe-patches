@@ -62,6 +62,7 @@ public final class Fr24AirportStreams {
             if (cached != null) {
                 streams = cached;
             }
+            Fr24Cameras.load(context);
             new Thread(() -> {
                 try {
                     String body = Fr24OpenData.httpGetPublic(getListUrl());
@@ -138,15 +139,14 @@ public final class Fr24AirportStreams {
 
     /** Called for every airport record the app creates, so it must stay cheap. */
     public static void rememberId(int id, String iata) {
-        if (iata != null && streams.containsKey(iata)) {
+        if (iata != null && isWanted(iata, true)) {
             airportById.put(id, iata);
         }
     }
 
     /** Called with rememberId; the parameters follow the airport record's constructor. */
     public static void rememberDetails(String iata, String icao, String lid, String name, String city, String country) {
-        // With audio every airport needs its name, because any of them can be given a stream.
-        if (iata != null && (Fr24AirportAudio.isEnabled() || streams.containsKey(iata))) {
+        if (iata != null && isWanted(iata, true)) {
             String codes = icao == null || icao.isEmpty() ? iata : iata + " / " + icao;
             details.put(iata, new String[] {name, codes, country});
         }
@@ -154,12 +154,18 @@ public final class Fr24AirportStreams {
 
     /** Whether this airport's photo carousel is replaced. */
     private static boolean isWanted(String iata) {
-        return streams.containsKey(iata) || (Fr24AirportAudio.isEnabled() && details.containsKey(iata));
+        return isWanted(iata, details.containsKey(iata));
+    }
+
+    /** With audio or custom cameras any airport can be given something to play. */
+    private static boolean isWanted(String iata, boolean isAirport) {
+        return streams.containsKey(iata)
+            || (isAirport && (Fr24AirportAudio.isEnabled() || Fr24Cameras.isEnabled()));
     }
 
     static boolean hasStream(int airportId) {
         String iata = airportById.get(airportId);
-        return iata != null && streams.containsKey(iata);
+        return videoOf(iata) != null;
     }
 
     static Context context() {
@@ -202,7 +208,16 @@ public final class Fr24AirportStreams {
     }
 
     static String videoOf(String iata) {
-        return iata == null ? null : streams.get(iata);
+        if (iata == null) {
+            return null;
+        }
+        String custom = Fr24Cameras.videoFor(iata);
+        return custom != null ? custom : streams.get(iata);
+    }
+
+    /** Flightradar24's own stream, whatever the user has chosen. */
+    static String ownVideo(String iata) {
+        return streams.get(iata);
     }
 
     static String airportFor(List<?> images) {

@@ -276,8 +276,9 @@ public final class Fr24OpenData {
                 JSONArray list = root.optJSONArray("ac");
                 if (list != null && list.length() > 0) {
                     ac = list.getJSONObject(0);
+                    break;
                 }
-                break;
+                // An empty answer only means this network does not hear the aircraft: try the next.
             } catch (Throwable t) {
                 Log.d(TAG, "ADS-B lookup failed at " + base + ": " + t);
             }

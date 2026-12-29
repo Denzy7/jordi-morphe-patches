@@ -13,9 +13,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The named streams saved for one airport, and which of them the ATC button plays. */
-final class Fr24AudioList {
-    private static final String PREFS = "fr24_airport_audio";
+/** The named addresses saved for one airport, and which of them is in use. */
+final class Fr24SavedList {
     /** "KLAS ATIS: https://example.com/stream" */
     private static final Pattern NAMED = Pattern.compile("^(.*?)[\\s:=-]*\\b(https?://\\S+)$", Pattern.CASE_INSENSITIVE);
 
@@ -38,8 +37,8 @@ final class Fr24AudioList {
     private final String airport;
     private String current;
 
-    Fr24AudioList(Context context, String airport) {
-        this.prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    Fr24SavedList(Context context, String prefsName, String airport) {
+        this.prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE);
         this.airport = airport;
         String saved = prefs.getString(airport, null);
         if (saved == null) {
@@ -64,7 +63,11 @@ final class Fr24AudioList {
         }
     }
 
-    /** The stream played last, else the first one, else null. */
+    boolean isSelected(String url) {
+        return url.equals(current);
+    }
+
+    /** The one used last, else the first one, else null. */
     Item current() {
         for (Item item : items) {
             if (item.url.equals(current)) {
@@ -77,6 +80,18 @@ final class Fr24AudioList {
     void select(Item item) {
         current = item.url;
         save();
+    }
+
+    /** Adds an address from a backup unless it is already listed. */
+    boolean addMissing(String name, String url) {
+        for (Item item : items) {
+            if (item.url.equals(url)) {
+                return false;
+            }
+        }
+        items.add(new Item(name, url));
+        save();
+        return true;
     }
 
     /** Changes the given item, or adds one when it is null. An address is only listed once. */

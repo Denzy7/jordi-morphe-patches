@@ -100,7 +100,19 @@ public final class Fr24StreamView extends LinearLayout {
         LinearLayout bar = new LinearLayout(context);
         bar.setBackgroundColor(BAR);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        liveTab = tab(bar, "\u25CF Live", v -> select(true));
+        liveTab = tab(bar, "", v -> {
+            if (video != null) {
+                select(true);
+            } else {
+                chooseCamera();
+            }
+        });
+        if (Fr24Cameras.isEnabled()) {
+            liveTab.setOnLongClickListener(v -> {
+                chooseCamera();
+                return true;
+            });
+        }
         photosTab = tab(bar, "Photos", v -> select(false));
         bar.addView(new View(context), new LayoutParams(0, 1, 1));
         popOut = tab(bar, "Pop out", v -> popOut());
@@ -114,7 +126,7 @@ public final class Fr24StreamView extends LinearLayout {
         audio.setOnLongClickListener(v -> {
             Activity activity = activityOf(getContext());
             if (activity != null) {
-                Fr24AirportAudio.choose(activity, airport);
+                Fr24ListDialog.choose(activity, Fr24AirportAudio.KIND, airport);
             }
             return true;
         });
@@ -149,10 +161,30 @@ public final class Fr24StreamView extends LinearLayout {
         video = newVideo;
         photos = newPhotos;
         photo = 0;
-        liveTab.setVisibility(video == null ? GONE : VISIBLE);
+        liveTab.setText(video == null ? "+ Live" : "\u25CF Live");
+        liveTab.setVisibility(video == null && !Fr24Cameras.isEnabled() ? GONE : VISIBLE);
         youTube.setVisibility(video == null ? GONE : VISIBLE);
         select(video != null && (live || !sameAirport));
         markAudio();
+    }
+
+    private void chooseCamera() {
+        Activity activity = activityOf(getContext());
+        if (activity != null) {
+            Fr24ListDialog.choose(activity, Fr24Cameras.KIND, airport);
+        }
+    }
+
+    /** The user picked, changed, removed or restored a camera. */
+    private void cameraChanged(boolean play) {
+        String before = video;
+        show(airport, photos);
+        if (play && video != null) {
+            select(true);
+            if (!video.equals(before)) {
+                startPlayer();
+            }
+        }
     }
 
     private void markAudio() {
@@ -508,6 +540,7 @@ public final class Fr24StreamView extends LinearLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         Fr24AirportAudio.setListener(this::markAudio);
+        Fr24Cameras.setListener(this::cameraChanged);
         markAudio();
     }
 

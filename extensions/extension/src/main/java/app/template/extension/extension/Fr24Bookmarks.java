@@ -199,6 +199,60 @@ public final class Fr24Bookmarks {
         }
     }
 
+    /** The local bookmarks for a backup, or null when the bookmarks patch is not in use. */
+    static JSONObject exportStore() {
+        synchronized (lock) {
+            return appContext == null ? null : loadStore();
+        }
+    }
+
+    /** Adds the bookmarks of a backup that are not there yet and returns how many. */
+    static int importStore(JSONObject backup) throws Exception {
+        if (appContext == null) {
+            return 0;
+        }
+        synchronized (lock) {
+            JSONObject store = loadStore();
+            int added = 0;
+            for (String type : TYPES) {
+                JSONArray from = backup.optJSONArray(type);
+                JSONArray list = store.getJSONArray(type);
+                for (int i = 0; from != null && i < from.length(); i++) {
+                    JSONObject entry = from.optJSONObject(i);
+                    if (entry == null || String.valueOf(entry.opt("id")).trim().isEmpty() || !entry.has("id")) {
+                        continue;
+                    }
+                    if ("locations".equals(type)) {
+                        if (hasLocation(list, entry)) {
+                            continue;
+                        }
+                        long id = store.optLong("nextLocationId", 1L);
+                        store.put("nextLocationId", id + 1);
+                        entry = new JSONObject(entry.toString()).put("id", id);
+                    } else if (indexOf(list, String.valueOf(entry.opt("id"))) >= 0) {
+                        continue;
+                    }
+                    list.put(entry);
+                    added++;
+                }
+            }
+            saveStore(store);
+            return added;
+        }
+    }
+
+    private static boolean hasLocation(JSONArray list, JSONObject wanted) {
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject entry = list.optJSONObject(i);
+            if (entry != null && entry.optString("name").equals(wanted.optString("name"))
+                && entry.optDouble("lat") == wanted.optDouble("lat")
+                && entry.optDouble("lon") == wanted.optDouble("lon")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static File storeFile() {
         Context context = appContext;
         return context == null ? null : new File(context.getFilesDir(), STORE_FILE);

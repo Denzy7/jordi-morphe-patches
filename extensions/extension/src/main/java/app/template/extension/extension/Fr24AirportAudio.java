@@ -2,27 +2,25 @@ package app.template.extension.extension;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Application;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.os.Build;
 import android.os.Bundle;
-import android.text.InputType;
-import android.text.TextUtils;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
 import android.util.Log;
-import android.util.TypedValue;
-import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -37,17 +35,27 @@ import java.util.Locale;
  * Everything here runs on the main thread.
  */
 public final class Fr24AirportAudio {
+    static final String PREFS = "fr24_airport_audio";
     private static final String TAG = "Fr24AirportAudio";
+    private static final int RETRIES = 5;
+    private static final long RETRY_DELAY_MS = 3_000;
+    private static final long STABLE_MS = 30_000;
+    private static final Handler main = new Handler(Looper.getMainLooper());
 
+    private static Application app;
+    /** The map, while it exists. Audio goes on without it. */
+    private static Activity map;
     private static MediaPlayer player;
     private static Fr24LocalProxy proxy;
     private static Fr24LiveSource source;
     private static String playing;
-    private static String playingUrl;
-    private static String playingName;
+    private static Fr24SavedList.Item current;
+    private static String state = "";
+    private static int failures;
+    private static long startedAt;
+    private static boolean muted;
     private static TextView pill;
     private static Runnable onChange;
-    private static boolean watching;
 
     private Fr24AirportAudio() {
     }
@@ -57,8 +65,20 @@ public final class Fr24AirportAudio {
         return false;
     }
 
+    static boolean isActive() {
+        return playing != null;
+    }
+
     static boolean isPlaying(String airport) {
         return airport != null && airport.equals(playing);
+    }
+
+    static String title() {
+        return current == null || current.name.isEmpty() ? "ATC " + playing : current.name;
+    }
+
+    static String state() {
+        return state;
     }
 
     /** The visible airport panel; told when playback starts or stops. */
@@ -72,213 +92,113 @@ public final class Fr24AirportAudio {
             stop();
             return;
         }
-        Fr24AudioList.Item item = new Fr24AudioList(activity, airport).current();
+        Fr24SavedList.Item item = new Fr24SavedList(activity, PREFS, airport).current();
         if (item == null) {
-            edit(activity, airport, null);
+            Fr24ListDialog.edit(activity, KIND, airport, null);
         } else {
             play(activity, airport, item);
         }
     }
 
-    /** Long press: the saved streams. Tap one to play it, or its pencil to change it. */
-    static void choose(Activity activity, String airport) {
-        Fr24AudioList list = new Fr24AudioList(activity, airport);
-        if (list.items.isEmpty()) {
-            edit(activity, airport, null);
-            return;
+    static final Fr24ListDialog.Kind KIND = new Fr24ListDialog.Kind() {
+        @Override public String prefs() {
+            return PREFS;
         }
-        Context themed = themed(activity);
-        LinearLayout rows = new LinearLayout(themed);
-        rows.setOrientation(LinearLayout.VERTICAL);
-        ScrollView scroll = new ScrollView(themed);
-        scroll.addView(rows);
-        AlertDialog dialog = new AlertDialog.Builder(themed)
-            .setTitle("Audio for " + Fr24AirportStreams.nameOf(airport))
-            .setView(scroll)
-            .setPositiveButton("Add", (d, which) -> edit(activity, airport, null))
-            .setNegativeButton("Close", null)
-            .create();
-        Fr24AudioList.Item current = list.current();
-        for (Fr24AudioList.Item item : list.items) {
-            LinearLayout row = new LinearLayout(themed);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(activity, 24), 0, dp(activity, 8), 0);
 
-            LinearLayout texts = new LinearLayout(themed);
-            texts.setOrientation(LinearLayout.VERTICAL);
-            texts.setPadding(0, dp(activity, 10), 0, dp(activity, 10));
-            texts.addView(line(themed, (item == current ? "\u25CF  " : "") + item.title(), 16, 1f));
-            if (!item.name.isEmpty()) {
-                texts.addView(line(themed, item.url, 12, 0.7f));
-            }
-            texts.setOnClickListener(v -> {
-                dialog.dismiss();
-                list.select(item);
-                play(activity, airport, item);
-            });
-            row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1));
-
-            TextView pencil = line(themed, "\u270E", 20, 1f);
-            pencil.setGravity(Gravity.CENTER);
-            pencil.setContentDescription("Edit " + item.title());
-            pencil.setOnClickListener(v -> {
-                dialog.dismiss();
-                edit(activity, airport, item.url);
-            });
-            row.addView(pencil, new LinearLayout.LayoutParams(dp(activity, 48), dp(activity, 48)));
-            rows.addView(row);
+        @Override public String title() {
+            return "Audio";
         }
-        dialog.show();
-    }
 
-    /** Changes the stream with the given address, or adds one when it is null. */
-    private static void edit(Activity activity, String airport, String url) {
-        Fr24AudioList list = new Fr24AudioList(activity, airport);
-        Fr24AudioList.Item found = null;
-        for (Fr24AudioList.Item item : list.items) {
-            if (item.url.equals(url)) {
-                found = item;
+        @Override public String nameHint() {
+            return "Name, for example Tower";
+        }
+
+        @Override public String help() {
+            return "Paste the address of an MP3, AAC or m3u8 stream, for example from your own receiver. "
+                + "Hold the ATC button to see your saved streams.";
+        }
+
+        @Override public String error() {
+            return "Enter a full http:// or https:// address";
+        }
+
+        @Override public String clean(String address) {
+            return Fr24SavedList.parse(address) == null ? null : address;
+        }
+
+        @Override public Fr24SavedList.Item builtIn(String airport) {
+            return null;
+        }
+
+        @Override public void use(Activity activity, String airport, Fr24SavedList.Item item) {
+            play(activity, airport, item);
+        }
+
+        @Override public boolean isInUse(String airport, Fr24SavedList.Item item) {
+            return isPlaying(airport) && item.url.equals(current.url);
+        }
+
+        @Override public void removed(String airport, Fr24SavedList.Item item) {
+            if (isInUse(airport, item)) {
+                stop();
             }
         }
-        final Fr24AudioList.Item editing = found;
-        Context themed = themed(activity);
-        EditText address = field(themed, "https://", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText name = field(themed, "Name, for example Tower",
-            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        if (editing != null) {
-            address.setText(editing.url);
-            name.setText(editing.name);
-        }
-        LinearLayout form = new LinearLayout(themed);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(activity, 20), 0, dp(activity, 20), 0);
-        form.addView(address);
-        form.addView(name);
-        AlertDialog.Builder builder = new AlertDialog.Builder(themed)
-            .setTitle((editing == null ? "Add audio for " : "Edit audio for ") + airport)
-            .setMessage(editing != null ? null : "Paste the address of an MP3, AAC or m3u8 stream, for example "
-                + "from your own receiver. Hold the ATC button to see your saved streams.")
-            .setView(form)
-            .setPositiveButton(editing == null ? "Save and play" : "Save", null)
-            .setNegativeButton("Cancel", null);
-        if (editing != null) {
-            builder.setNeutralButton("Delete", (d, which) -> {
-                if (isPlaying(airport) && editing.url.equals(playingUrl)) {
-                    stop();
-                }
-                list.remove(editing);
-                if (!list.items.isEmpty()) {
-                    choose(activity, airport);
-                }
-            });
-        }
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        // Set here so that a bad address keeps the dialog open.
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String[] pasted = Fr24AudioList.split(address.getText().toString());
-            if (Fr24AudioList.parse(pasted[1]) == null) {
-                address.setError("Enter a full http:// or https:// address");
-                return;
-            }
-            String label = name.getText().toString().trim();
-            boolean wasPlaying = editing != null && isPlaying(airport) && editing.url.equals(playingUrl);
-            boolean moved = editing != null && !editing.url.equals(pasted[1]);
-            Fr24AudioList.Item saved = list.put(editing, label.isEmpty() ? pasted[0] : label, pasted[1]);
-            dialog.dismiss();
-            if (editing == null) {
-                list.select(saved);
-                play(activity, airport, saved);
-            } else {
-                if (wasPlaying && moved) {
-                    play(activity, airport, saved);
-                }
-                choose(activity, airport);
-            }
-        });
-    }
+    };
 
-    /** The dialog's own theme, or its fields take the app's colours and are unreadable. */
-    private static Context themed(Activity activity) {
-        return new ContextThemeWrapper(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-    }
-
-    private static EditText field(Context themed, String hint, int type) {
-        EditText field = new EditText(themed);
-        field.setInputType(type);
-        field.setSingleLine(true);
-        field.setSelectAllOnFocus(true);
-        field.setHint(hint);
-        return field;
-    }
-
-    private static TextView line(Context themed, String text, int size, float alpha) {
-        TextView view = new TextView(themed);
-        view.setText(text);
-        view.setTextSize(size);
-        view.setAlpha(alpha);
-        view.setSingleLine(true);
-        view.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-        TypedValue colour = new TypedValue();
-        themed.getTheme().resolveAttribute(android.R.attr.textColorPrimary, colour, true);
-        view.setTextColor(themed.getColorStateList(colour.resourceId));
-        return view;
-    }
-
-    private static int dp(Context context, int value) {
-        return Math.round(value * context.getResources().getDisplayMetrics().density);
-    }
-
-    private static void play(Activity activity, String airport, Fr24AudioList.Item item) {
+    private static void play(Activity activity, String airport, Fr24SavedList.Item item) {
         stop();
-        String url = item.url;
         watch(activity.getApplication());
+        map = activity;
+        playing = airport;
+        // A copy, so that editing the list does not change what is playing.
+        current = new Fr24SavedList.Item(item.name, item.url);
+        failures = 0;
+        startedAt = 0;
+        connect("Connecting\u2026");
+        Fr24AudioService.start(app);
+        changed();
+    }
+
+    private static void connect(String label) {
         MediaPlayer next = new MediaPlayer();
         player = next;
-        playing = airport;
-        playingUrl = url;
-        playingName = item.name;
-        showPill(activity, "Connecting\u2026");
+        show(label);
         try {
-            URI uri = Fr24AudioList.parse(url);
+            String url = current.url;
+            URI uri = Fr24SavedList.parse(url);
             if ("http".equalsIgnoreCase(uri.getScheme())) {
                 proxy = new Fr24LocalProxy(uri);
                 url = proxy.urlFor(uri);
             }
+            next.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK);
             next.setAudioAttributes(new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build());
             next.setOnPreparedListener(ready -> {
                 if (player == ready) {
+                    applyMute();
                     ready.start();
-                    showPill(activity, "Playing");
-                    Log.i(TAG, "Playing " + airport);
+                    startedAt = SystemClock.elapsedRealtime();
+                    show("Playing");
+                    Log.i(TAG, "Playing " + playing);
                 }
             });
             next.setOnErrorListener((failed, what, extra) -> {
                 Log.i(TAG, "Playback failed: " + what + "/" + extra);
-                if (player == failed) {
-                    fail(activity, airport);
-                }
+                lost(failed);
                 return true;
             });
-            next.setOnCompletionListener(ended -> {
-                if (player == ended) {
-                    stop();
-                    Toast.makeText(activity, "The " + airport + " stream ended", Toast.LENGTH_LONG).show();
-                }
-            });
-            open(activity, airport, next, url);
+            next.setOnCompletionListener(Fr24AirportAudio::lost);
+            open(next, url);
         } catch (Throwable t) {
             Log.w(TAG, "Playback failed", t);
-            fail(activity, airport);
+            lost(next);
         }
-        changed();
     }
 
     /** Connects off the main thread. HLS needs its address; anything else is fed as it arrives. */
-    private static void open(Activity activity, String airport, MediaPlayer target, String url) {
+    private static void open(MediaPlayer target, String url) {
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
@@ -295,7 +215,7 @@ public final class Fr24AirportAudio {
                     connection.disconnect();
                 }
                 final HttpURLConnection live = connection;
-                activity.runOnUiThread(() -> {
+                main.post(() -> {
                     if (player != target) {
                         new Thread(live::disconnect).start();
                         return;
@@ -310,7 +230,7 @@ public final class Fr24AirportAudio {
                         target.prepareAsync();
                     } catch (Throwable t) {
                         Log.w(TAG, "Playback failed", t);
-                        fail(activity, airport);
+                        lost(target);
                     }
                 });
             } catch (Throwable t) {
@@ -318,26 +238,38 @@ public final class Fr24AirportAudio {
                 if (connection != null) {
                     connection.disconnect();
                 }
-                activity.runOnUiThread(() -> {
-                    if (player == target) {
-                        fail(activity, airport);
-                    }
-                });
+                main.post(() -> lost(target));
             }
         }, "fr24-audio-open").start();
     }
 
-    private static void fail(Activity activity, String airport) {
-        stop();
-        Toast.makeText(activity, "Can't play the " + airport + " stream. Hold ATC to check the address.",
-            Toast.LENGTH_LONG).show();
+    /** A stream that has played is tried again, because mobile connections come and go. */
+    private static void lost(MediaPlayer failed) {
+        if (player != failed) {
+            return;
+        }
+        release();
+        if (startedAt != 0 && SystemClock.elapsedRealtime() - startedAt > STABLE_MS) {
+            failures = 0;
+        }
+        if (startedAt == 0 || ++failures > RETRIES) {
+            String name = title();
+            stop();
+            Toast.makeText(app, "Can't play " + name + ". Hold ATC to check the address.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Fr24SavedList.Item wanted = current;
+        show("Reconnecting\u2026");
+        main.postDelayed(() -> {
+            if (current == wanted && player == null) {
+                connect("Reconnecting\u2026");
+            }
+        }, RETRY_DELAY_MS);
     }
 
-    static void stop() {
+    private static void release() {
         MediaPlayer old = player;
         player = null;
-        playing = null;
-        playingUrl = null;
         if (source != null) {
             // First, so that release does not wait for a blocked read.
             source.close();
@@ -350,10 +282,17 @@ public final class Fr24AirportAudio {
             proxy.close();
             proxy = null;
         }
-        if (pill != null && pill.getParent() instanceof ViewGroup) {
-            ((ViewGroup) pill.getParent()).removeView(pill);
+    }
+
+    static void stop() {
+        if (playing == null) {
+            return;
         }
-        pill = null;
+        release();
+        playing = null;
+        current = null;
+        removePill();
+        Fr24AudioService.end(app);
         changed();
     }
 
@@ -363,38 +302,76 @@ public final class Fr24AirportAudio {
         }
     }
 
-    /** A live stream has nothing to resume, so leaving the app stops it. */
+    private static void show(String text) {
+        state = text;
+        showPill();
+        Fr24AudioService.update();
+    }
+
+    /** Silent while the phone rings or is in a call. */
+    private static void applyMute() {
+        if (player != null) {
+            float volume = muted ? 0f : 1f;
+            player.setVolume(volume, volume);
+        }
+    }
+
     private static void watch(Application application) {
-        if (watching) {
+        if (app != null) {
             return;
         }
-        watching = true;
-        application.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+        app = application;
+        if (Build.VERSION.SDK_INT >= 31) {
+            AudioManager audio = app.getSystemService(AudioManager.class);
+            muted = audio.getMode() != AudioManager.MODE_NORMAL;
+            audio.addOnModeChangedListener(app.getMainExecutor(), mode -> {
+                muted = mode != AudioManager.MODE_NORMAL;
+                applyMute();
+            });
+        }
+        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override
-            public void onActivityStopped(Activity activity) {
-                if (pill != null && pill.getContext() == activity && !activity.isChangingConfigurations()) {
-                    stop();
+            public void onActivityResumed(Activity activity) {
+                // The label belongs to a window, so a recreated map needs a new one.
+                if (activity.getClass().getSimpleName().equals("MainActivity") && activity != map) {
+                    removePill();
+                    map = activity;
+                }
+                if (activity == map && playing != null) {
+                    showPill();
                 }
             }
 
             @Override
             public void onActivityDestroyed(Activity activity) {
-                if (pill != null && pill.getContext() == activity) {
-                    stop();
+                if (activity == map) {
+                    removePill();
+                    map = null;
                 }
             }
 
             @Override public void onActivityCreated(Activity activity, Bundle state) { }
             @Override public void onActivityStarted(Activity activity) { }
-            @Override public void onActivityResumed(Activity activity) { }
             @Override public void onActivityPaused(Activity activity) { }
+            @Override public void onActivityStopped(Activity activity) { }
             @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
         });
     }
 
+    private static void removePill() {
+        if (pill != null && pill.getParent() instanceof ViewGroup) {
+            ((ViewGroup) pill.getParent()).removeView(pill);
+        }
+        pill = null;
+    }
+
     /** Small label over the map: drag to move, tap to stop. Works with the panel closed. */
     @SuppressLint("ClickableViewAccessibility")
-    private static void showPill(Activity activity, String state) {
+    private static void showPill() {
+        Activity activity = map;
+        if (activity == null) {
+            return;
+        }
         if (pill == null) {
             float density = activity.getResources().getDisplayMetrics().density;
             TextView view = new TextView(activity);
@@ -438,7 +415,7 @@ public final class Fr24AirportAudio {
             ((ViewGroup) activity.getWindow().getDecorView()).addView(view, place);
             pill = view;
         }
-        pill.setText((playingName.isEmpty() ? "ATC " + playing : playingName) + "  \u2022  " + state + "   \u2715");
+        pill.setText(title() + "  \u2022  " + state + "   \u2715");
         pill.setContentDescription("Stop " + playing + " audio");
     }
 }
