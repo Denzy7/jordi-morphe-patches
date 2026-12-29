@@ -8,8 +8,11 @@ package app.template.patches.flightradar
 // plain boolean/int holder. See docs/flightradar-11.16.1.md and the header of
 // FlightradarFingerprints.kt before editing.
 
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.stringOption
@@ -17,8 +20,10 @@ import app.template.patches.shared.Constants.FLIGHTRADAR_COMPATIBILITY
 import app.template.patches.shared.clearBody
 import app.template.patches.shared.ensureRegisters
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 // ════════════════════════════════════════════════════════════════════════════════
@@ -172,6 +177,59 @@ val flightradarUnlockBusinessPatch = bytecodePatch(
                     """.trimIndent(),
                 )
             }
+        }
+
+        // ── Adverts gate ──────────────────────────────────────────────────────
+        // The user facade shows ads when nobody is logged in OR isAdvertsEnabled (field e)
+        // is set, so clearing the flag alone leaves ads on for logged-out users. It is the
+        // only no-argument boolean method on the facade that reads that field.
+        val facadeClass = UserIsFreeFingerprint.method.definingClass
+        val featuresClass = UserFeaturesConstructorFingerprint.method.definingClass
+        Fingerprint(
+            definingClass = facadeClass,
+            returnType = "Z",
+            parameters = emptyList(),
+            custom = { method, _ ->
+                method.implementation?.instructions?.any { instruction ->
+                    instruction.opcode == Opcode.IGET_BOOLEAN &&
+                        ((instruction as ReferenceInstruction).reference as FieldReference).let {
+                            it.definingClass == featuresClass && it.name == "e"
+                        }
+                } == true
+            },
+        ).method.apply {
+            clearBody()
+            addInstructions(0, "const/4 v0, 0x0\nreturn v0")
+        }
+
+        // ── Upgrade button ────────────────────────────────────────────────────
+        // MainActivity's login observer hides the "Unlock 60+ features" button for paying
+        // users, but shows it unconditionally when nobody is logged in. Dropping the logged
+        // out branch makes it always use the paying gate patched above.
+        val payingGateName = UserIsPayingFingerprint.method.name
+        val facadeInterfaces = classDefBy(facadeClass).interfaces.toSet()
+        Fingerprint(
+            returnType = "V",
+            parameters = listOf("Ljava/lang/Object;"),
+            strings = listOf("topBarFragment"),
+            custom = { method, _ ->
+                method.implementation?.instructions?.any { instruction ->
+                    ((instruction as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                        it.definingClass in facadeInterfaces && it.name == payingGateName
+                    } == true
+                } == true
+            },
+        ).method.apply {
+            val unboxIndex = instructions.indexOfFirst {
+                ((it as? ReferenceInstruction)?.reference as? MethodReference)?.name == "booleanValue"
+            }
+            if (unboxIndex < 0) throw PatchException("No login state in the upgrade button observer")
+            val loggedInRegister = getInstruction<OneRegisterInstruction>(unboxIndex + 1).registerA
+            val branchIndex = instructions.indexOfFirst {
+                it.opcode == Opcode.IF_EQZ && (it as OneRegisterInstruction).registerA == loggedInRegister
+            }
+            if (branchIndex < unboxIndex) throw PatchException("No logged out branch in the upgrade button observer")
+            replaceInstruction(branchIndex, "nop")
         }
 
         // ── Bootstrap: signature spoof init ──────────────────────────────────
